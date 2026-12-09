@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolNest — Everyday Solana Wallet Passport, Pre-Swap Check &amp; DCA Companion</title>
+  <style>
+    :root {
+      --bg: #09111e;
+      --bg-card: #111c33;
+      --bg-soft: #0c1528;
+      --border: #22355c;
+      --green: #14f195;
+      --green-dim: rgba(20, 241, 149, 0.14);
+      --sky: #38bdf8;
+      --sky-dim: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background:
+        radial-gradient(circle at 15% -12%, rgba(56, 189, 248, 0.16), transparent 44%),
+        radial-gradient(circle at 86% -10%, rgba(20, 241, 149, 0.14), transparent 42%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: var(--green); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .mono { font-family: var(--mono); }
+    .container { max-width: 1280px; margin: 0 auto; padding: 20px 20px 44px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 16px 20px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 18px; margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 13px;
+      background: linear-gradient(135deg, var(--sky), #0ea5e9 55%, var(--green));
+      display: grid; place-items: center; color: #05131d; font-weight: 900; font-size: 16px;
+    }
+    .brand h1 { margin: 0; font-size: 20px; font-weight: 800; }
+    .brand p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 999px; font-size: 12px; font-weight: 650;
+      background: var(--bg-soft); border: 1px solid var(--border); color: var(--text);
+    }
+    .pill-live { background: var(--green-dim); border-color: rgba(20, 241, 149, 0.45); color: var(--green); }
+    .pill-warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: var(--amber); }
+    .btn {
+      cursor: pointer; border-radius: 10px; padding: 9px 15px; font-size: 13px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--bg-soft); color: var(--text);
+    }
+    .btn:hover { border-color: var(--sky); }
+    .btn-primary { background: var(--green); color: #05141c; border-color: var(--green); }
+    .btn-primary:hover { background: #34f5a6; }
+    .notice {
+      display: none; margin-bottom: 16px; padding: 12px 16px; border-radius: 12px;
+      border: 1px solid rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.12);
+      color: #fde68a; font-size: 13px;
+    }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .card-title { margin: 0; font-size: 16px; font-weight: 750; }
+    .card-sub { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .input, select {
+      width: 100%; background: var(--bg-soft); border: 1px solid var(--border);
+      border-radius: 10px; color: var(--text); padding: 10px 12px; font-size: 13.5px;
+    }
+    .row .input { flex: 1 1 220px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      cursor: pointer; border: 1px solid var(--border); background: var(--bg-soft);
+      color: var(--text); border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 650;
+    }
+    .chip:hover, .chip.active { border-color: var(--green); background: var(--green-dim); color: var(--green); }
+    .summary-box {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; display: flex; flex-direction: column; gap: 11px;
+    }
+    .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .tile {
+      background: rgba(17, 28, 51, 0.85); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 11px;
+    }
+    .tile span { display: block; font-size: 11px; color: var(--muted); }
+    .tile strong { display: block; margin-top: 2px; font-size: 13.5px; font-family: var(--mono); }
+    .chart-wrap {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+    }
+    .chart-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    pre.uri-box {
+      margin: 0; background: #060b14; border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 12px; font-family: var(--mono); font-size: 12px; color: #cbd5e1;
+      white-space: pre-wrap; word-break: break-all;
+    }
+    .pos { color: var(--green); }
+    .neg { color: #fb7185; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .footer {
+      text-align: center; padding: 16px 12px 4px; font-size: 12.5px; color: var(--muted);
+      border-top: 1px solid rgba(34, 53, 92, 0.65);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">SN</div>
+        <div>
+          <h1>SolNest</h1>
+          <p>Everyday Solana Wallet Passport, Pre-Swap Safety Check, 30D DCA Simulator &amp; Solana Pay</p>
+        </div>
+      </div>
+      <div class="actions">
+        <span id="liveStatusBadge" class="pill pill-live">Live</span>
+        <span class="pill">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a></span>
+        <button id="refreshAllBtn" class="btn btn-primary" type="button">Sync Live Prices</button>
+      </div>
+    </header>
+
+    <div id="globalNotice" class="notice" role="status"></div>
+
+    <!-- Row 1: Wallet Health Passport + Pre-Swap Safety Check -->
+    <section class="grid">
+      <article id="passportCard" class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">1. Consumer Wallet Health Passport (Zero-Signing)</h2>
+            <p class="card-sub">Paste any Solana address to check USD net worth &amp; live SOL balance safely without wallet signatures.</p>
+          </div>
+          <span id="rpcEndpointLabel" class="pill mono">publicnode RPC</span>
+        </div>
+
+        <div class="row">
+          <input id="walletInput" class="input mono" type="text" value="G9uit3qBMiG8yMkx2wzacxgoirvkHPhUvad3BQcavomN" aria-label="Solana wallet address" />
+          <button id="checkWalletBtn" class="btn btn-primary" type="button">Check Passport</button>
+        </div>
+
+        <div id="walletPassportOutput" class="summary-box">
+          <p class="muted">Reading Solana wallet &amp; live CoinGecko USD rates...</p>
+        </div>
+      </article>
+
+      <article id="preswapCard" class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">2. Pre-Swap Token Safety Check ("Before You Swap")</h2>
+            <p class="card-sub">Translates SPL Mint/Freeze authority flags &amp; CoinGecko liquidity into plain-English consumer badges.</p>
+          </div>
+          <span class="pill">Consumer Shield</span>
+        </div>
+
+        <div class="chips" id="swapPresetChips">
+          <button class="chip active" type="button" data-mint="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN">JUP</button>
+          <button class="chip" type="button" data-mint="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</button>
+          <button class="chip" type="button" data-mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
+          <button class="chip" type="button" data-mint="HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3">PYTH</button>
+          <button class="chip" type="button" data-mint="EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm">WIF</button>
+        </div>
+
+        <div class="row">
+          <input id="mintInput" class="input mono" type="text" value="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" aria-label="SPL mint address" />
+          <button id="checkTokenBtn" class="btn btn-primary" type="button">Check Safety</button>
+        </div>
+
+        <div id="preSwapOutput" class="summary-box">
+          <p class="muted">Auditing SPL mint safety &amp; CoinGecko market liquidity...</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 2: 30-Day DCA Savings Simulator + Solana Pay Checkout & Weekly Digest -->
+    <section class="grid">
+      <article id="dcaCard" class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">3. Everyday 30-Day DCA &amp; Savings Simulator</h2>
+            <p class="card-sub">Backtests regular small buys on real CoinGecko 30-day prices so everyday users see average entry vs current value.</p>
+          </div>
+          <span id="dcaBadge" class="pill pill-live">30D Backtest</span>
+        </div>
+
+        <div class="row">
+          <select id="dcaAssetSelect" style="width:auto; min-width:165px;" aria-label="Select DCA asset">
+            <option value="solana">Solana (SOL)</option>
+            <option value="jupiter-exchange-solana">Jupiter (JUP)</option>
+            <option value="bonk">Bonk (BONK)</option>
+            <option value="pyth-network">Pyth (PYTH)</option>
+          </select>
+          <input id="dcaAmountInput" class="input mono" type="number" min="1" step="1" value="25" style="max-width:130px;" aria-label="USD per week" />
+          <button id="runDcaBtn" class="btn btn-primary" type="button">Simulate $25/wk DCA</button>
+        </div>
+
+        <div id="dcaStatsOutput" class="metrics">
+          <div class="tile"><span>Total Saved (5 buys)</span><strong>--</strong></div>
+          <div class="tile"><span>Portfolio Value</span><strong>--</strong></div>
+        </div>
+
+        <div class="chart-wrap">
+          <div class="chart-meta">
+            <span id="dcaChartTitle">30-Day Price &amp; DCA Entry Benchmark (CoinGecko)</span>
+            <span id="dcaReturnPct" class="mono">--</span>
+          </div>
+          <svg id="dcaChartSvg" viewBox="0 0 560 150" width="100%" height="150" role="img" aria-label="30-day DCA price chart"></svg>
+        </div>
+      </article>
+
+      <article id="payCard" class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">4. Instant Solana Pay Checkout &amp; Weekly Digest</h2>
+            <p class="card-sub">Converts everyday USD amounts at live CoinGecko SOL rates into spec-compliant <span class="mono">solana:</span> payment links.</p>
+          </div>
+          <span class="pill">0 Gas URI Builder</span>
+        </div>
+
+        <div class="row">
+          <input id="payRecipientInput" class="input mono" type="text" value="G9uit3qBMiG8yMkx2wzacxgoirvkHPhUvad3BQcavomN" aria-label="Recipient Solana wallet" />
+          <input id="payUsdInput" class="input mono" type="number" min="1" step="1" value="15" style="max-width:110px;" aria-label="USD checkout amount" />
+          <button id="buildPayBtn" class="btn btn-primary" type="button">Build Pay Link</button>
+        </div>
+
+        <div id="paySummaryOutput" class="metrics">
+          <div class="tile"><span>USD Checkout Amount</span><strong>$15.00</strong></div>
+          <div class="tile"><span>Converted SOL</span><strong>--</strong></div>
+        </div>
+
+        <div>
+          <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+            <span class="muted">Spec-Compliant Solana Pay URI</span>
+            <button id="copyPayUriBtn" class="btn" type="button" style="padding:5px 10px; font-size:12px;">Copy URI</button>
+          </div>
+          <pre id="payUriOutput" class="uri-box">Generating Solana Pay URI...</pre>
+        </div>
+
+        <div>
+          <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+            <span class="muted">Consumer Weekly Wallet Digest</span>
+            <button id="buildDigestBtn" class="btn" type="button" style="padding:5px 10px; font-size:12px;">Refresh Digest</button>
+          </div>
+          <pre id="digestOutput" class="uri-box">Building weekly wallet digest...</pre>
+        </div>
+      </article>
+    </section>
+
+    <footer class="footer">
+      SolNest — MIT Open-Source Everyday Solana Consumer App. Live crypto pricing &amp; 30-day historical charts
+      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">provided by CoinGecko</a>.
+      All wallet &amp; SPL token checks executed read-only via Solana JSON-RPC.
+    </footer>
+  </div>
+
+  <script>
+    const COINGECKO_BASE = "https://api.coingecko.com/api/v3";
+    const SOLANA_RPC_ENDPOINTS = [
+      "https://solana-rpc.publicnode.com",
+      "https://solana.drpc.org",
+    ];
+    const SPL_TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+    const SOLANA_MINT_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+    const state = {
+      prices: {},
+      wallet: null,
+      tokenCheck: null,
+      dca: null,
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatUsd(num) {
+      const n = Number(num);
+      if (!Number.isFinite(n)) return "--";
+      if (Math.abs(n) >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
+      if (Math.abs(n) >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
+      if (Math.abs(n) >= 1) return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      if (Math.abs(n) >= 0.01) return `$${n.toFixed(4)}`;
+      return `$${n.toFixed(6)}`;
+    }
+
+    function setLiveStatus(text, ok = true) {
+      const b = el("liveStatusBadge");
+      b.textContent = text;
+      b.className = ok ? "pill pill-live" : "pill pill-warn";
+    }
+
+    function showNotice(msg) {
+      const n = el("globalNotice");
+      if (!msg) {
+        n.style.display = "none";
+        n.textContent = "";
+        return;
+      }
+      n.style.display = "block";
+      n.textContent = msg;
+    }
+
+    async function fetchCoinGecko(path, params = {}) {
+      const url = new URL(`${COINGECKO_BASE}${path}`);
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
+      });
+      const res = await fetch(url.toString(), { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error(`CoinGecko HTTP ${res.status}`);
+      return res.json();
+    }
+
+    async function solanaRpcCall(method, params = []) {
+      let lastErr = null;
+      for (const endpoint of SOLANA_RPC_ENDPOINTS) {
+        try {
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+          });
+          if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
+          const payload = await res.json();
+          if (payload.error) throw new Error(payload.error.message || "Solana RPC error");
+          el("rpcEndpointLabel").textContent = endpoint.includes("publicnode") ? "publicnode RPC" : "drpc RPC";
+          return payload.result;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("Solana RPC unavailable");
+    }
+
+    async function loadSimplePrices() {
+      const data = await fetchCoinGecko("/simple/price", {
+        ids: "solana,jupiter-exchange-solana,bonk,pyth-network,usd-coin",
+        vs_currencies: "usd",
+        include_24hr_change: "true",
+      });
+      state.prices = data || {};
+      return state.prices;
+    }
+
+    async function checkWalletPassport(address) {
+      const pubkey = String(address || el("walletInput").value).trim();
+      if (!SOLANA_MINT_RE.test(pubkey)) {
+        el("walletPassportOutput").innerHTML = '<p class="neg">Please enter a valid Solana address.</p>';
+        return;
+      }
+
+      const [balRes, tokRes] = await Promise.allSettled([
+        solanaRpcCall("getBalance", [pubkey]),
+        solanaRpcCall("getTokenAccountsByOwner", [pubkey, { programId: SPL_TOKEN_PROGRAM_ID }, { encoding: "jsonParsed" }]),
+      ]);
+      if (balRes.status === "rejected") throw balRes.reason;
+
+      const solBalance = Number(balRes.value?.value || 0) / 1e9;
+      const solUsd = Number(state.prices?.solana?.usd || 0);
+      const sol24h = Number(state.prices?.solana?.usd_24h_change || 0);
+      const splLimited = tokRes.status !== "fulfilled";
+      const nonZeroSpl = splLimited
+        ? 0
+        : (tokRes.value?.value || []).filter((t) => Number(t?.account?.data?.parsed?.info?.tokenAmount?.uiAmount || 0) > 0).length;
+
+      state.wallet = { pubkey, solBalance, solUsd, usdValue: solBalance * solUsd, sol24h, splLimited, nonZeroSpl };
+      el("walletPassportOutput").innerHTML = `
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <strong>Solana Consumer Passport</strong>
+            <div class="muted mono">${escapeHtml(pubkey)}</div>
+          </div>
+          <span class="pill pill-live">${formatUsd(state.wallet.usdValue)}</span>
+        </div>
+        <div class="metrics">
+          <div class="tile"><span>Native SOL Balance</span><strong>${solBalance.toFixed(4)} SOL</strong></div>
+          <div class="tile"><span>Live SOL Price (24h)</span><strong class="${sol24h >= 0 ? "pos" : "neg"}">${formatUsd(solUsd)} (${sol24h >= 0 ? "+" : ""}${sol24h.toFixed(2)}%)</strong></div>
+          <div class="tile"><span>Active SPL Tokens</span><strong>${splLimited ? "N/A (Public RPC limit)" : nonZeroSpl}</strong></div>
+          <div class="tile"><span>Wallet Security Mode</span><strong>Zero-Signing (Safe)</strong></div>
+        </div>`;
+      buildPayLink();
+      buildWeeklyDigest();
+    }
+
+    async function checkPreSwapToken(mintAddr) {
+      const mint = String(mintAddr || el("mintInput").value).trim();
+      el("mintInput").value = mint;
+      if (!SOLANA_MINT_RE.test(mint)) {
+        el("preSwapOutput").innerHTML = '<p class="neg">Invalid SPL mint address.</p>';
+        return;
+      }
+
+      const [acctRes, cgRes] = await Promise.allSettled([
+        solanaRpcCall("getAccountInfo", [mint, { encoding: "jsonParsed" }]),
+        fetchCoinGecko(`/coins/solana/contract/${mint}`),
+      ]);
+      if (acctRes.status === "rejected" && cgRes.status === "rejected") throw acctRes.reason;
+
+      const parsed = acctRes.status === "fulfilled" ? acctRes.value?.value?.data?.parsed?.info || {} : {};
+      const mintAuth = parsed.mintAuthority || null;
+      const freezeAuth = parsed.freezeAuthority || null;
+      const cg = cgRes.status === "fulfilled" ? cgRes.value : {};
+      const md = cg.market_data || {};
+      const priceUsd = Number(md.current_price?.usd || 0);
+      const mcapUsd = Number(md.market_cap?.usd || 0);
+      const volUsd = Number(md.total_volume?.usd || 0);
+      const volMcap = mcapUsd > 0 ? (volUsd / mcapUsd) * 100 : 0;
+
+      let score = 100;
+      if (mintAuth) score -= 45;
+      if (freezeAuth) score -= 40;
+      const badge = score >= 85 ? "SAFE TO HOLD / SWAP" : score >= 50 ? "USE CAUTION" : "HIGH RISK TOKEN";
+      const badgeCls = score >= 85 ? "pill-live" : "pill-warn";
+
+      state.tokenCheck = {
+        name: cg.name || "Jupiter",
+        symbol: String(cg.symbol || "SPL").toUpperCase(),
+        mint,
+        score,
+        badge,
+        mintAuth,
+        freezeAuth,
+        priceUsd,
+        volMcap,
+      };
+
+      el("preSwapOutput").innerHTML = `
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <strong>${escapeHtml(state.tokenCheck.name)} (${escapeHtml(state.tokenCheck.symbol)})</strong>
+            <div class="muted mono">${escapeHtml(mint)}</div>
+          </div>
+          <span class="pill ${badgeCls}">${score}/100 · ${badge}</span>
+        </div>
+        <div class="metrics">
+          <div class="tile"><span>Can Creator Mint More?</span><strong>${mintAuth ? "YES (Mint Active)" : "No — Fixed Supply"}</strong></div>
+          <div class="tile"><span>Can Transfers Be Frozen?</span><strong>${freezeAuth ? "YES (Freeze Active)" : "No — Unfreezable"}</strong></div>
+          <div class="tile"><span>CoinGecko Price</span><strong>${formatUsd(priceUsd)}</strong></div>
+          <div class="tile"><span>24h Vol / Market Cap</span><strong>${volMcap.toFixed(2)}%</strong></div>
+        </div>`;
+      buildWeeklyDigest();
+    }
+
+    async function runDcaSimulator() {
+      const coinId = el("dcaAssetSelect").value;
+      const amount = Math.max(1, Number(el("dcaAmountInput").value || 25));
+      el("runDcaBtn").textContent = `Simulate $${amount}/wk DCA`;
+
+      const chart = await fetchCoinGecko(`/coins/${coinId}/market_chart`, {
+        vs_currency: "usd",
+        days: "30",
+      });
+      const prices = (chart.prices || []).map((p) => Number(p[1])).filter((v) => Number.isFinite(v) && v > 0);
+      if (prices.length < 5) throw new Error("Not enough CoinGecko 30d price samples");
+
+      // Sample 5 weekly checkpoints across the 30-day window
+      const step = Math.max(1, Math.floor((prices.length - 1) / 4));
+      const samples = [0, 1, 2, 3].map((i) => prices[i * step]);
+      samples.push(prices[prices.length - 1]);
+
+      const totalSaved = amount * samples.length;
+      const totalUnits = samples.reduce((acc, p) => acc + amount / p, 0);
+      const latest = prices[prices.length - 1];
+      const currentValue = totalUnits * latest;
+      const avgBuy = totalSaved / totalUnits;
+      const pnlPct = ((currentValue - totalSaved) / totalSaved) * 100;
+
+      state.dca = { coinId, totalSaved, totalUnits, currentValue, avgBuy, latest, pnlPct };
+
+      el("dcaStatsOutput").innerHTML = `
+        <div class="tile"><span>Total Saved (${samples.length} buys)</span><strong>$${totalSaved.toFixed(2)}</strong></div>
+        <div class="tile"><span>Current Portfolio Value</span><strong class="${pnlPct >= 0 ? "pos" : "neg"}">$${currentValue.toFixed(2)} (${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(2)}%)</strong></div>
+        <div class="tile"><span>Your DCA Avg Cost</span><strong>${formatUsd(avgBuy)}</strong></div>
+        <div class="tile"><span>Latest CoinGecko Price</span><strong>${formatUsd(latest)}</strong></div>`;
+
+      renderDcaChart(prices, avgBuy, pnlPct);
+      buildWeeklyDigest();
+    }
+
+    function renderDcaChart(prices, avgBuy, pnlPct) {
+      const svg = el("dcaChartSvg");
+      const w = 560;
+      const h = 150;
+      const pad = 12;
+      const min = Math.min(...prices, avgBuy);
+      const max = Math.max(...prices, avgBuy);
+      const span = max - min || 1;
+      const coords = prices.map((v, i) => {
+        const x = pad + (i / (prices.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - min) / span) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const avgY = h - pad - ((avgBuy - min) / span) * (h - pad * 2);
+      const color = pnlPct >= 0 ? "#14f195" : "#38bdf8";
+      svg.innerHTML = `
+        <line x1="${pad}" y1="${avgY.toFixed(1)}" x2="${w - pad}" y2="${avgY.toFixed(1)}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5,4" />
+        <polyline fill="none" stroke="${color}" stroke-width="2.4" points="${coords.join(" ")}" />`;
+      const pctEl = el("dcaReturnPct");
+      pctEl.textContent = `${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(2)}% vs DCA Cost`;
+      pctEl.className = `mono ${pnlPct >= 0 ? "pos" : "neg"}`;
+    }
+
+    function buildPayLink() {
+      const recipient = String(el("payRecipientInput").value || "").trim();
+      const usd = Math.max(0.5, Number(el("payUsdInput").value || 15));
+      const solUsd = Number(state.prices?.solana?.usd || 0);
+      const solAmt = solUsd > 0 ? usd / solUsd : 0;
+      const uri = `solana:${recipient}?amount=${solAmt.toFixed(4)}&label=SolNest+Consumer+Checkout&memo=coingecko-rate`;
+
+      el("paySummaryOutput").innerHTML = `
+        <div class="tile"><span>USD Checkout Amount</span><strong>$${usd.toFixed(2)} USD</strong></div>
+        <div class="tile"><span>Exact SOL @ CoinGecko</span><strong>${solAmt.toFixed(4)} SOL</strong></div>`;
+      el("payUriOutput").textContent = uri;
+    }
+
+    function buildWeeklyDigest() {
+      const w = state.wallet;
+      const t = state.tokenCheck;
+      const d = state.dca;
+      const solP = Number(state.prices?.solana?.usd || 0);
+      const jupP = Number(state.prices?.["jupiter-exchange-solana"]?.usd || 0);
+      el("digestOutput").textContent = [
+        `SolNest Weekly Consumer Digest (Live CoinGecko + Solana RPC)`,
+        `• Wallet: ${w ? `${w.pubkey.slice(0, 6)}..${w.pubkey.slice(-4)} (${w.solBalance.toFixed(4)} SOL · ${formatUsd(w.usdValue)})` : "Syncing..."}`,
+        `• Pre-Swap Verdict: ${t ? `${t.symbol} scored ${t.score}/100 (${t.badge}) @ ${formatUsd(t.priceUsd)}` : "Syncing..."}`,
+        `• 30D DCA Plan: ${d ? `Saved $${d.totalSaved.toFixed(0)} -> Value $${d.currentValue.toFixed(2)} (${d.pnlPct >= 0 ? "+" : ""}${d.pnlPct.toFixed(2)}%)` : "Syncing..."}`,
+        `• Market Pulse: SOL ${formatUsd(solP)} | JUP ${formatUsd(jupP)} (provided by CoinGecko)`,
+      ].join("\n");
+    }
+
+    async function bootAll() {
+      showNotice("");
+      setLiveStatus("Syncing...", false);
+      try {
+        await loadSimplePrices();
+        await Promise.all([
+          checkWalletPassport(el("walletInput").value),
+          checkPreSwapToken(el("mintInput").value),
+          runDcaSimulator(),
+        ]);
+        setLiveStatus("Live", true);
+      } catch (err) {
+        setLiveStatus("Retry", false);
+        showNotice(`Live API notice: ${err.message}. Wait a few seconds and click Sync Live Prices.`);
+      }
+    }
+
+    function wireEvents() {
+      el("refreshAllBtn").addEventListener("click", bootAll);
+      el("checkWalletBtn").addEventListener("click", () => checkWalletPassport(el("walletInput").value));
+      el("checkTokenBtn").addEventListener("click", () => checkPreSwapToken(el("mintInput").value));
+      el("runDcaBtn").addEventListener("click", runDcaSimulator);
+      el("dcaAssetSelect").addEventListener("change", runDcaSimulator);
+      el("buildPayBtn").addEventListener("click", buildPayLink);
+      el("buildDigestBtn").addEventListener("click", buildWeeklyDigest);
+      el("copyPayUriBtn").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(el("payUriOutput").textContent);
+          el("copyPayUriBtn").textContent = "Copied!";
+          setTimeout(() => (el("copyPayUriBtn").textContent = "Copy URI"), 1600);
+        } catch {}
+      });
+      document.querySelectorAll("#swapPresetChips .chip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#swapPresetChips .chip").forEach((c) => c.classList.remove("active"));
+          btn.classList.add("active");
+          checkPreSwapToken(btn.dataset.mint);
+        });
+      });
+    }
+
+    wireEvents();
+    bootAll();
+  </script>
+</body>
+</html>
